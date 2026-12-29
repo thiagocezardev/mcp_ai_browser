@@ -1,0 +1,24 @@
+{
+  "name": "browser-ia-mcp",
+  "version": "0.7.0",
+  "description": "Ponte Electron + MCP para orquestrar ChatGPT, Gemini, Kimi, AI Studio, Lovable e Bolt",
+  "main": "src/main.js",
+  "scripts": {
+    "start": "electron .",
+    "test": "node test/e2e-fake.js && node test/provider-dom.js && node test/builders.js && node test/project-map.js && node test/openai-compat.js && node test/file-bridge.js",
+    "bridge": "node bin/stdio-bridge.js",
+    "setup": "node scripts/setup.js",
+    "verificar": "node scripts/verificar.js"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "electron": "^45.7.0",
+    "jsdom": "^26.0.0"
+  },
+  "allowScripts": {
+    "electron@33.4.11": true
+  }
+}
