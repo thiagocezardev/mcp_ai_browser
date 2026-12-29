@@ -1,0 +1,22 @@
+'use strict';
+const fs=require('fs'),path=require('path'),os=require('os'),assert=require('assert');
+const tmp=fs.mkdtempSync(path.join(os.tmpdir(),'bia-f-'));
+const {loadConfig}=require('../src/core/config');const {JobStore}=require('../src/core/jobs');const {Orchestrator}=require('../src/core/orchestrator');
+const {buildServer}=require('../src/core/mcp-server');const {startFileBridge}=require('../src/core/file-bridge');
+const cfg=loadConfig(path.join(tmp,'data'));cfg.workspaceDir=path.join(tmp,'ws');require('../src/core/config').applyDerived(cfg);
+const gemini={label:'Gemini',kind:'chat',async run(){await new Promise(r=>setTimeout(r,300));return {text:'Oi\n<<<RELATORIO\n{"resumo":"oi"}\nRELATORIO>>>'}},async status(){return {logged_in:true}}};
+const store=new JobStore(cfg.jobsDir);const orch=new Orchestrator({store,providers:{gemini},config:cfg});
+const dir=path.join(cfg.workspaceDir,'fila');
+const wait=async f=>{for(let i=0;i<40;i++){if(fs.existsSync(f))return JSON.parse(fs.readFileSync(f,'utf8'));await new Promise(r=>setTimeout(r,250));}throw new Error('timeout '+f)};
+(async()=>{
+ const br=await startFileBridge({dir,buildServer:()=>buildServer({orch,store}),intervalMs:200});
+ const put=(id,o)=>fs.writeFileSync(path.join(dir,'entrada',id+'.json'),typeof o==='string'?o:JSON.stringify(o));
+ put('a1',{tool:'tools/list'}); put('a2',{tool:'delegate_task',arguments:{provider:'gemini',task:'oi',wait_seconds:5}});
+ put('a3',{tool:'delegate_task',arguments:{provider:'naoexiste',task:'x'}}); put('a4','{ruim');
+ const r1=await wait(path.join(dir,'saida','a1.json')); console.log('tools:',r1.result.length);
+ const r2=await wait(path.join(dir,'saida','a2.json')); console.log('delegate:',JSON.stringify(r2.result)); assert.equal(r2.result.status,'done');
+ const r3=await wait(path.join(dir,'saida','a3.json')); console.log('erro:',r3.ok,r3.error.slice(0,80)); assert.equal(r3.ok,false);
+ const r4=await wait(path.join(dir,'saida','a4.json')); console.log('json ruim:',r4.ok,r4.error); 
+ assert.equal(fs.readdirSync(path.join(dir,'entrada')).length,0); assert.equal(fs.readdirSync(path.join(dir,'processados')).length,4);
+ br.stop(); console.log('OK'); process.exit(0);
+})().catch(e=>{console.error(e);process.exit(1)});
